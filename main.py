@@ -18,6 +18,29 @@ PHONE_NUMBER_ID = os.environ.get("WHATSAPP_PHONE_NUMBER_ID", "")
 SESSIONS: dict[str, list[dict]] = {}
 QUALIFIED_LEADS: list[dict] = []
 
+STORE_FILE = Path("leads.json")
+
+def load_state():
+    if STORE_FILE.exists():
+        try:
+            raw = json.loads(STORE_FILE.read_text(encoding="utf-8"))
+            if isinstance(raw, dict):
+                return raw.get("leads", []), raw.get("sessions", {})
+        except Exception:
+            pass
+    return [], {}
+
+def save_state():
+    try:
+        STORE_FILE.write_text(
+            json.dumps({"leads": QUALIFIED_LEADS, "sessions": SESSIONS}, indent=2, ensure_ascii=False),
+            encoding="utf-8",
+        )
+    except Exception:
+        pass
+
+QUALIFIED_LEADS, SESSIONS = load_state()
+
 class ChatRequest(BaseModel):
     phone: str = "+971 50 123 4567"
     business_type: str = "Dubai Interior Fit-Out & Contracting"
@@ -123,6 +146,11 @@ async def receive_whatsapp_message(request: Request):
     except Exception:
         pass
     return {"status": "ok"}
+
+
+@app.get("/api/state")
+async def get_state():
+    return {"leads": QUALIFIED_LEADS, "sessions": SESSIONS}
 
 @app.get("/", response_class=HTMLResponse)
 async def home():
@@ -241,7 +269,8 @@ async def home():
                 box.scrollTop = box.scrollHeight;
             }
 
-            function renderCRM() {
+            function renderCRM(incomingLeads) {
+                if (Array.isArray(incomingLeads)) leads = incomingLeads;
                 document.getElementById('leadCount').textContent = leads.length;
                 document.getElementById('exportBtn').disabled = leads.length === 0;
                 document.getElementById('crmBody').innerHTML = leads.map(l => `
@@ -282,7 +311,36 @@ async def home():
                 a.click();
                 document.body.removeChild(a);
             }
-        </script>
+        
+
+window.addEventListener("DOMContentLoaded", async () => {
+    try {
+        const res = await fetch("/api/state");
+        if (!res.ok) return;
+        const data = await res.json();
+        if (Array.isArray(data.leads) && typeof renderCRM === "function") {
+            renderCRM(data.leads);
+        }
+        const phoneEl = document.getElementById("phoneInput");
+        const chatBox = document.getElementById("chatBox");
+        if (phoneEl && chatBox && data.sessions) {
+            const msgs = data.sessions[phoneEl.value.trim()];
+            if (Array.isArray(msgs) && msgs.length) {
+                chatBox.innerHTML = "";
+                msgs.forEach(m => {
+                    const div = document.createElement("div");
+                    const isCustomer = m.role === "Customer";
+                    div.className = "bubble " + (isCustomer ? "user" : "bot");
+                    div.textContent = m.text || "";
+                    chatBox.appendChild(div);
+                });
+                chatBox.scrollTop = chatBox.scrollHeight;
+            }
+        }
+    } catch (e) {}
+});
+
+</script>
     </body>
     </html>
     """
