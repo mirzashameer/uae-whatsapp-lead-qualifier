@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 import json
 import httpx
 from datetime import datetime
@@ -83,6 +84,7 @@ def run_qualifier_agent(phone: str, business_type: str, user_text: str) -> dict:
     else:
         QUALIFIED_LEADS.insert(0, lead_record)
 
+    save_state()
     return {"agent": result, "lead": lead_record, "all_leads": QUALIFIED_LEADS}
 
 @app.post("/api/simulate-chat")
