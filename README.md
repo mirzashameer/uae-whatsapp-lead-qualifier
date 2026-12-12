@@ -19,7 +19,6 @@ cd uae-whatsapp-lead-qualifier
 python3 -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
-export GEMINI_API_KEY="your_api_key_here"
 uvicorn main:app --reload
 
 plaintext
